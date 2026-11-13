@@ -16,6 +16,8 @@ import com.github.mikephil.charting.utils.ColorTemplate
 
 @Composable
 fun PortfolioPieChart(data: Map<String, Double>) {
+    if (data.isEmpty()) return
+
     AndroidView(
         modifier = Modifier
             .fillMaxWidth()
@@ -29,10 +31,13 @@ fun PortfolioPieChart(data: Map<String, Double>) {
                 description.isEnabled = false
                 isDrawHoleEnabled = true
                 setHoleColor(Color.TRANSPARENT)
+                setUsePercentValues(true)
+                setDrawEntryLabels(false)
+                centerText = "Allocation"
+                setCenterTextSize(14f)
                 legend.isEnabled = true
                 legend.textColor = Color.GRAY
-                setEntryLabelColor(Color.WHITE)
-                setEntryLabelTextSize(12f)
+                setExtraOffsets(24f, 24f, 24f, 24f)
             }
         },
         update = { chart ->
@@ -41,8 +46,16 @@ fun PortfolioPieChart(data: Map<String, Double>) {
                 colors = ColorTemplate.MATERIAL_COLORS.toList()
                 valueTextColor = Color.WHITE
                 valueTextSize = 12f
+                yValuePosition = PieDataSet.ValuePosition.OUTSIDE_SLICE
+                xValuePosition = PieDataSet.ValuePosition.OUTSIDE_SLICE
+                valueLineColor = Color.GRAY
+                valueLinePart1Length = 0.4f
+                valueLinePart2Length = 0.3f
             }
-            chart.data = PieData(dataSet)
+            chart.data = PieData(dataSet).apply {
+                setValueTextSize(11f)
+            }
+            chart.setExtraOffsets(24f, 24f, 24f, 24f)
             chart.invalidate()
         }
     )

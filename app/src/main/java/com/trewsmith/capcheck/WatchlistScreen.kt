@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import java.util.Locale
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyColumnState
 
@@ -97,6 +98,11 @@ fun WatchlistScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    FilterChip(
+                        selected = sortOrder == WatchlistSortOrder.CUSTOM,
+                        onClick = { watchlistViewModel.setSortOrder(WatchlistSortOrder.CUSTOM) },
+                        label = { Text("Custom") }
+                    )
                     FilterChip(
                         selected = sortOrder == WatchlistSortOrder.A_Z,
                         onClick = { watchlistViewModel.setSortOrder(WatchlistSortOrder.A_Z) },
@@ -206,11 +212,15 @@ fun WatchlistScreen(
                                                     val priceText = entry.currentPrice?.let {
                                                         FormatUtils.formatPrice(it)
                                                     } ?: "-"
-                                                    Text("Current Price: $priceText")
+                                                    val dailyChange = entry.dailyChangePercent?.let {
+                                                        val sign = if (it >= 0) "+" else ""
+                                                        "$sign${String.format(Locale.US, "%.2f", it)}%"
+                                                    } ?: "-"
+                                                    Text("Price: $priceText   Day: $dailyChange")
                                                 },
                                                 modifier = Modifier.weight(1f)
                                             )
-                                            if (!selectionMode) {
+                                            if (!selectionMode && sortOrder == WatchlistSortOrder.CUSTOM) {
                                                 IconButton(
                                                     modifier = Modifier.draggableHandle(),
                                                     onClick = {}
