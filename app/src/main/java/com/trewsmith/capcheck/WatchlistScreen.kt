@@ -1,5 +1,6 @@
 package com.trewsmith.capcheck
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -38,9 +39,9 @@ fun WatchlistScreen(
     scope: CoroutineScope,
     onNavigateToDetail: (String) -> Unit
 ) {
-    val watchlist by watchlistViewModel.watchlist.collectAsState()
-    val isLoading by watchlistViewModel.isLoading.collectAsState()
-    val sortOrder by watchlistViewModel.sortOrder.collectAsState()
+    val watchlist by watchlistViewModel.watchlist.collectAsStateWithLifecycle()
+    val isLoading by watchlistViewModel.isLoading.collectAsStateWithLifecycle()
+    val sortOrder by watchlistViewModel.sortOrder.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
     
     var symbolToDelete by remember { mutableStateOf<String?>(null) }

@@ -18,6 +18,17 @@ class PreferencesManager(context: Context) {
         val SEARCH_HISTORY_KEY = stringSetPreferencesKey("search_history")
         val PORTFOLIO_SORT_KEY = stringPreferencesKey("portfolio_sort")
         val CURRENCY_KEY = stringPreferencesKey("currency")
+        val ONBOARDING_DONE_KEY = booleanPreferencesKey("onboarding_done")
+    }
+
+    val onboardingDoneFlow: Flow<Boolean> = dataStore.data.map { preferences ->
+        preferences[ONBOARDING_DONE_KEY] ?: false
+    }
+
+    suspend fun setOnboardingDone() {
+        dataStore.edit { preferences ->
+            preferences[ONBOARDING_DONE_KEY] = true
+        }
     }
 
     val isDarkModeFlow: Flow<Boolean> = dataStore.data.map { preferences ->

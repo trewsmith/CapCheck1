@@ -1,5 +1,6 @@
 package com.trewsmith.capcheck
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.os.Bundle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -48,17 +49,17 @@ fun SearchNavigation(
 ) {
     val navController = rememberNavController()
     val aiViewModel: AiViewModel = viewModel()
-    val selectedStock by stockViewModel.selectedStock.collectAsState()
-    val selectedTickerDetails by stockViewModel.selectedTickerDetails.collectAsState()
-    val selectedFundamentals by stockViewModel.selectedFundamentals.collectAsState()
-    val priceHistory by stockViewModel.priceHistory.collectAsState()
-    val selectedRange by stockViewModel.selectedRange.collectAsState()
-    val candleTimespan by stockViewModel.selectedCandleTimespan.collectAsState()
-    val candleMultiplier by stockViewModel.selectedCandleMultiplier.collectAsState()
-    val watchlist by watchlistViewModel.watchlist.collectAsState()
-    val bookmarks by stockViewModel.bookmarks.collectAsState()
-    val priceAlerts by stockViewModel.priceAlerts.collectAsState()
-    val quoteState by stockViewModel.quoteState.collectAsState()
+    val selectedStock by stockViewModel.selectedStock.collectAsStateWithLifecycle()
+    val selectedTickerDetails by stockViewModel.selectedTickerDetails.collectAsStateWithLifecycle()
+    val selectedFundamentals by stockViewModel.selectedFundamentals.collectAsStateWithLifecycle()
+    val priceHistory by stockViewModel.priceHistory.collectAsStateWithLifecycle()
+    val selectedRange by stockViewModel.selectedRange.collectAsStateWithLifecycle()
+    val candleTimespan by stockViewModel.selectedCandleTimespan.collectAsStateWithLifecycle()
+    val candleMultiplier by stockViewModel.selectedCandleMultiplier.collectAsStateWithLifecycle()
+    val watchlist by watchlistViewModel.watchlist.collectAsStateWithLifecycle()
+    val bookmarks by stockViewModel.bookmarks.collectAsStateWithLifecycle()
+    val priceAlerts by stockViewModel.priceAlerts.collectAsStateWithLifecycle()
+    val quoteState by stockViewModel.quoteState.collectAsStateWithLifecycle()
 
     NavHost(navController = navController, startDestination = "search") {
         composable("search") {
@@ -116,13 +117,13 @@ fun SearchNavigation(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(stockViewModel: StockViewModel, onStockSelected: () -> Unit) {
-    val searchResults by stockViewModel.searchResults.collectAsState()
-    val selectedStock by stockViewModel.selectedStock.collectAsState()
-    val isSearching by stockViewModel.isSearching.collectAsState()
-    val error by stockViewModel.error.collectAsState()
-    val searchHistory by stockViewModel.searchHistory.collectAsState()
-    val marketFilter by stockViewModel.marketFilter.collectAsState()
-    val bookmarks by stockViewModel.bookmarks.collectAsState()
+    val searchResults by stockViewModel.searchResults.collectAsStateWithLifecycle()
+    val selectedStock by stockViewModel.selectedStock.collectAsStateWithLifecycle()
+    val isSearching by stockViewModel.isSearching.collectAsStateWithLifecycle()
+    val error by stockViewModel.error.collectAsStateWithLifecycle()
+    val searchHistory by stockViewModel.searchHistory.collectAsStateWithLifecycle()
+    val marketFilter by stockViewModel.marketFilter.collectAsStateWithLifecycle()
+    val bookmarks by stockViewModel.bookmarks.collectAsStateWithLifecycle()
 
     var query by remember { mutableStateOf("") }
     var isGridView by remember { mutableStateOf(false) }

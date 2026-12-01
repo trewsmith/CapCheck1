@@ -1,5 +1,6 @@
 package com.trewsmith.capcheck
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -38,6 +39,7 @@ import com.trewsmith.capcheck.ui.theme.CapCheckTheme
 import com.trewsmith.capcheck.work.PriceAlertWorker
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
@@ -49,7 +51,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val context = LocalContext.current
             val preferencesManager = remember { PreferencesManager(context) }
-            val isDarkMode by preferencesManager.isDarkModeFlow.collectAsState(initial = false)
+            val isDarkMode by preferencesManager.isDarkModeFlow.collectAsStateWithLifecycle(initialValue = false)
 
             CapCheckTheme(darkTheme = isDarkMode) {
                 var appReady by remember { mutableStateOf(false) }
@@ -87,13 +89,25 @@ class MainActivity : ComponentActivity() {
                     }
                 } else {
                     val authViewModel: AuthViewModel = viewModel()
-                    val user by authViewModel.user.collectAsState()
-                    var onboardingCompleted by remember { mutableStateOf(false) }
+                    val user by authViewModel.user.collectAsStateWithLifecycle()
+                    // Persisted in DataStore so onboarding survives rotation, process death and relaunch.
+                    // null = not loaded yet, so we don't flash onboarding at returning users.
+                    val onboardingDoneFlow = remember(preferencesManager) {
+                        preferencesManager.onboardingDoneFlow.map<Boolean, Boolean?> { it }
+                    }
+                    val onboardingDone by onboardingDoneFlow.collectAsStateWithLifecycle(initialValue = null)
+                    val onboardingCompleted = onboardingDone == true
 
                     if (user == null) {
                         AuthScreen(authViewModel = authViewModel)
+                    } else if (onboardingDone == null) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
                     } else if (!onboardingCompleted) {
-                        OnboardingScreen(onFinished = { onboardingCompleted = true })
+                        OnboardingScreen(onFinished = {
+                            scope.launch { preferencesManager.setOnboardingDone() }
+                        })
                     } else {
                         LaunchedEffect(user?.uid, onboardingCompleted) {
                             if (!onboardingCompleted) return@LaunchedEffect
@@ -128,9 +142,9 @@ class MainActivity : ComponentActivity() {
                         val aiViewModel: AiViewModel = viewModel()
                         val termsViewModel: TermsViewModel = viewModel()
                         
-                        val holdings by portfolioViewModel.holdings.collectAsState()
-                        val watchlist by watchlistViewModel.watchlist.collectAsState()
-                        val favoritedTerms by termsViewModel.favoritedTerms.collectAsState()
+                        val holdings by portfolioViewModel.holdings.collectAsStateWithLifecycle()
+                        val watchlist by watchlistViewModel.watchlist.collectAsStateWithLifecycle()
+                        val favoritedTerms by termsViewModel.favoritedTerms.collectAsStateWithLifecycle()
                         
                         var selectedTab by remember { mutableIntStateOf(0) }
 

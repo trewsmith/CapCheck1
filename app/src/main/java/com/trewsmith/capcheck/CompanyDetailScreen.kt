@@ -1,5 +1,6 @@
 package com.trewsmith.capcheck
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -326,8 +327,8 @@ fun CompanyDetailScreen(
     }
 
     selectedMetricForAi?.let { metric ->
-        val explanation by aiViewModel.explanation.collectAsState()
-        val isAiLoading by aiViewModel.isLoading.collectAsState()
+        val explanation by aiViewModel.explanation.collectAsStateWithLifecycle()
+        val isAiLoading by aiViewModel.isLoading.collectAsStateWithLifecycle()
 
         CapCheckBottomSheet(
             title = "About ${metric.first}",

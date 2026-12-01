@@ -1,5 +1,6 @@
 package com.trewsmith.capcheck
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -53,13 +54,13 @@ fun PortfolioScreen(
     snackbarHostState: SnackbarHostState,
     scope: CoroutineScope
 ) {
-    val holdings by portfolioViewModel.holdings.collectAsState()
-    val isLoading by portfolioViewModel.isLoading.collectAsState()
-    val error by portfolioViewModel.error.collectAsState()
-    val sortOrder by portfolioViewModel.sortOrder.collectAsState()
-    val portfolioAnalysis by aiViewModel.portfolioAnalysis.collectAsState()
-    val isAiLoading by aiViewModel.isPortfolioLoading.collectAsState()
-    val portfolioHistory by portfolioViewModel.portfolioHistory.collectAsState()
+    val holdings by portfolioViewModel.holdings.collectAsStateWithLifecycle()
+    val isLoading by portfolioViewModel.isLoading.collectAsStateWithLifecycle()
+    val error by portfolioViewModel.error.collectAsStateWithLifecycle()
+    val sortOrder by portfolioViewModel.sortOrder.collectAsStateWithLifecycle()
+    val portfolioAnalysis by aiViewModel.portfolioAnalysis.collectAsStateWithLifecycle()
+    val isAiLoading by aiViewModel.isPortfolioLoading.collectAsStateWithLifecycle()
+    val portfolioHistory by portfolioViewModel.portfolioHistory.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
     val aiScroll = rememberScrollState()
 
