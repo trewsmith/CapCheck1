@@ -1,5 +1,6 @@
 package com.trewsmith.capcheck
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.os.Bundle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -46,10 +48,18 @@ fun SearchNavigation(
     scope: CoroutineScope
 ) {
     val navController = rememberNavController()
-    val selectedStock by stockViewModel.selectedStock.collectAsState()
-    val watchlist by watchlistViewModel.watchlist.collectAsState()
-    val bookmarks by stockViewModel.bookmarks.collectAsState()
-    val priceAlerts by stockViewModel.priceAlerts.collectAsState()
+    val aiViewModel: AiViewModel = viewModel()
+    val selectedStock by stockViewModel.selectedStock.collectAsStateWithLifecycle()
+    val selectedTickerDetails by stockViewModel.selectedTickerDetails.collectAsStateWithLifecycle()
+    val selectedFundamentals by stockViewModel.selectedFundamentals.collectAsStateWithLifecycle()
+    val priceHistory by stockViewModel.priceHistory.collectAsStateWithLifecycle()
+    val selectedRange by stockViewModel.selectedRange.collectAsStateWithLifecycle()
+    val candleTimespan by stockViewModel.selectedCandleTimespan.collectAsStateWithLifecycle()
+    val candleMultiplier by stockViewModel.selectedCandleMultiplier.collectAsStateWithLifecycle()
+    val watchlist by watchlistViewModel.watchlist.collectAsStateWithLifecycle()
+    val bookmarks by stockViewModel.bookmarks.collectAsStateWithLifecycle()
+    val priceAlerts by stockViewModel.priceAlerts.collectAsStateWithLifecycle()
+    val quoteState by stockViewModel.quoteState.collectAsStateWithLifecycle()
 
     NavHost(navController = navController, startDestination = "search") {
         composable("search") {
@@ -58,26 +68,46 @@ fun SearchNavigation(
             })
         }
         composable("detail") {
-            selectedStock?.let { stock ->
+            val stock = selectedStock
+            if (stock == null) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CircularProgressIndicator()
+                        Text("Loading stock…", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            } else {
                 CompanyDetailScreen(
                     stock = stock,
+                    isQuoteLoading = quoteState == StockViewModel.LoadState.Loading,
+                    tickerDetails = selectedTickerDetails,
+                    fundamentals = selectedFundamentals,
+                    onEnsureMetaLoaded = { stockViewModel.ensureMetaLoadedForDemo() },
                     onBack = { navController.popBackStack() },
                     onAddToWatchlist = { 
                         watchlistViewModel.addToWatchlist(stock.symbol ?: "", "")
                         scope.launch { snackbarHostState.showSnackbar("Added to watchlist") }
                     },
                     portfolioViewModel = portfolioViewModel,
+                    aiViewModel = aiViewModel,
                     isInWatchlist = watchlist.any { it.symbol == stock.symbol },
                     isBookmarked = bookmarks.contains(stock.symbol),
                     onToggleBookmark = { stockViewModel.toggleBookmark(stock.symbol ?: "") },
-                    hasPriceAlert = priceAlerts.containsKey(stock.symbol),
-                    onSetPriceAlert = {
-                        if (priceAlerts.containsKey(stock.symbol)) {
-                            stockViewModel.removePriceAlert(stock.symbol ?: "")
-                        } else {
-                            stockViewModel.setPriceAlert(stock.symbol ?: "", stock.close)
-                        }
-                    }
+                    priceAlert = priceAlerts[stock.symbol],
+                    onUpsertPriceAlert = { targetPrice, direction ->
+                        stockViewModel.upsertPriceAlert(
+                            symbol = stock.symbol ?: "",
+                            targetPrice = targetPrice,
+                            direction = direction
+                        )
+                    },
+                    onRemovePriceAlert = { stockViewModel.removePriceAlert(stock.symbol ?: "") },
+                    priceHistory = priceHistory,
+                    selectedRange = selectedRange,
+                    onRangeSelected = stockViewModel::setPriceHistoryRange,
+                    candleTimespan = candleTimespan,
+                    candleMultiplier = candleMultiplier,
+                    onCandleSizeSelected = stockViewModel::setCandleSize
                 )
             }
         }
@@ -87,23 +117,31 @@ fun SearchNavigation(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(stockViewModel: StockViewModel, onStockSelected: () -> Unit) {
-    val searchResults by stockViewModel.searchResults.collectAsState()
-    val selectedStock by stockViewModel.selectedStock.collectAsState()
-    val isLoading by stockViewModel.isLoading.collectAsState()
-    val error by stockViewModel.error.collectAsState()
-    val searchHistory by stockViewModel.searchHistory.collectAsState()
-    val marketFilter by stockViewModel.marketFilter.collectAsState()
-    val bookmarks by stockViewModel.bookmarks.collectAsState()
+    val searchResults by stockViewModel.searchResults.collectAsStateWithLifecycle()
+    val selectedStock by stockViewModel.selectedStock.collectAsStateWithLifecycle()
+    val isSearching by stockViewModel.isSearching.collectAsStateWithLifecycle()
+    val error by stockViewModel.error.collectAsStateWithLifecycle()
+    val searchHistory by stockViewModel.searchHistory.collectAsStateWithLifecycle()
+    val marketFilter by stockViewModel.marketFilter.collectAsStateWithLifecycle()
+    val bookmarks by stockViewModel.bookmarks.collectAsStateWithLifecycle()
 
     var query by remember { mutableStateOf("") }
     var isGridView by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     
-    val markets = listOf("stocks", "fx", "crypto")
-    val shortcuts = listOf("AAPL", "TSLA", "MSFT", "GOOGL", "AMZN", "NVDA", "SPY")
+    // Demo mode: show Options as a visible market, but keep it disabled.
+    val markets = listOf("stocks", "fx", "crypto", "options")
+    val shortcuts = when (marketFilter) {
+        "fx" -> listOf("C:EURUSD", "C:GBPUSD", "C:USDJPY", "C:AUDUSD")
+        "crypto" -> listOf("X:BTCUSD", "X:ETHUSD", "X:SOLUSD", "X:DOGEUSD")
+        else -> listOf("GOOGL", "AAPL", "TSLA", "MSFT", "AMZN", "NVDA", "SPY")
+    }
 
     LaunchedEffect(query) {
-        val sanitizedQuery = query.filter { it.isLetterOrDigit() }
+        val sanitizedQuery = query
+            .trim()
+            .uppercase(Locale.US)
+            .filter { it.isLetterOrDigit() || it == ':' || it == '/' }
         if (sanitizedQuery.length >= 2) {
             delay(400)
             stockViewModel.searchTickers(sanitizedQuery)
@@ -140,7 +178,7 @@ fun SearchScreen(stockViewModel: StockViewModel, onStockSelected: () -> Unit) {
                     selected = query == ticker,
                     onClick = {
                         query = ticker
-                        stockViewModel.fetchStockPrice(ticker)
+                        stockViewModel.fetchStockPrice(ticker, marketFilter)
                     },
                     label = { Text(ticker) }
                 )
@@ -159,7 +197,8 @@ fun SearchScreen(stockViewModel: StockViewModel, onStockSelected: () -> Unit) {
                     FilterChip(
                         selected = marketFilter == market,
                         onClick = { stockViewModel.setMarketFilter(market) },
-                        label = { Text(market.replaceFirstChar { it.uppercase() }) }
+                        label = { Text(market.replaceFirstChar { it.uppercase() }) },
+                        enabled = market != "options"
                     )
                 }
             }
@@ -181,7 +220,13 @@ fun SearchScreen(stockViewModel: StockViewModel, onStockSelected: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { 
-                stockViewModel.searchTickers(query.filter { it.isLetterOrDigit() })
+                val symbol = query.trim().uppercase(Locale.US).filter {
+                    it.isLetterOrDigit() || it == ':' || it == '/'
+                }
+                if (symbol.isNotBlank()) {
+                    stockViewModel.fetchStockPrice(symbol, marketFilter)
+                    onStockSelected()
+                }
                 focusManager.clearFocus()
             }),
             trailingIcon = {
@@ -208,7 +253,7 @@ fun SearchScreen(stockViewModel: StockViewModel, onStockSelected: () -> Unit) {
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        if (isLoading) {
+        if (isSearching) {
             SearchSkeleton()
         } else {
             if (isGridView) {
@@ -223,7 +268,7 @@ fun SearchScreen(stockViewModel: StockViewModel, onStockSelected: () -> Unit) {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { 
-                                    stockViewModel.fetchStockPrice(ticker.ticker)
+                                    stockViewModel.fetchStockPrice(ticker.ticker, ticker.market ?: "stocks")
                                     onStockSelected()
                                 },
                             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
@@ -241,7 +286,7 @@ fun SearchScreen(stockViewModel: StockViewModel, onStockSelected: () -> Unit) {
                                         )
                                     }
                                 }
-                                Text(ticker.name, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                                Text(ticker.name?.ifBlank { null } ?: ticker.ticker, style = MaterialTheme.typography.bodySmall, maxLines = 1)
                             }
                         }
                     }
@@ -253,7 +298,7 @@ fun SearchScreen(stockViewModel: StockViewModel, onStockSelected: () -> Unit) {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { 
-                                    stockViewModel.fetchStockPrice(ticker.ticker)
+                                    stockViewModel.fetchStockPrice(ticker.ticker, ticker.market ?: "stocks")
                                     onStockSelected()
                                 },
                             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
@@ -274,7 +319,7 @@ fun SearchScreen(stockViewModel: StockViewModel, onStockSelected: () -> Unit) {
                                     }
                                 },
                                 supportingContent = { 
-                                    Text(ticker.name, color = Color.Gray, fontSize = 14.sp) 
+                                    Text(ticker.name?.ifBlank { null } ?: ticker.ticker, color = Color.Gray, fontSize = 14.sp) 
                                 },
                                 trailingContent = {
                                     Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "View Details")

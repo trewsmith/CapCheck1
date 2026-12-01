@@ -2,12 +2,22 @@ package com.trewsmith.capcheck.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val DarkNavy = Color(0xFF0A192F)
-val LightNavy = Color(0xFF112240)
-val PositiveGreen = Color(0xFF4CAF50)
-val NegativeRed = Color(0xFFF44336)
-val TextPrimary = Color(0xFFCCD6F6)
-val TextSecondary = Color(0xFF8892B0)
+val WarmCream = Color(0xFFF7F3EC)
+val WarmSurface = Color(0xFFEFE8DE)
+val SlateNavy = Color(0xFF2B3340)
+val CharcoalText = Color(0xFF242B33)
+val MutedTeal = Color(0xFF4F7D78)
+val MutedSage = Color(0xFF6F8F79)
+val SoftLossRed = Color(0xFFB06A6A)
+val OnDarkText = Color(0xFFE7E1D8)
+val SecondaryText = Color(0xFF5E6773)
+
+val DarkNavy = SlateNavy
+val LightNavy = SlateNavy
+val PositiveGreen = MutedSage
+val NegativeRed = SoftLossRed
+val TextPrimary = OnDarkText
+val TextSecondary = SecondaryText
 
 val Purple80 = Color(0xFFD0BCFF)
 val PurpleGrey80 = Color(0xFFCCC2DC)

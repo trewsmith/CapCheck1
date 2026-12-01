@@ -12,30 +12,30 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 private val DarkColorScheme = darkColorScheme(
-    primary = DarkNavy,
-    secondary = LightNavy,
+    primary = MutedTeal,
+    secondary = WarmSurface,
     tertiary = PositiveGreen,
-    background = DarkNavy,
-    surface = LightNavy,
+    background = SlateNavy,
+    surface = Color(0xFF323B47),
     onPrimary = Color.White,
-    onSecondary = TextPrimary,
+    onSecondary = OnDarkText,
     onTertiary = Color.White,
-    onBackground = TextPrimary,
-    onSurface = TextPrimary,
+    onBackground = OnDarkText,
+    onSurface = OnDarkText,
     error = NegativeRed
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = DarkNavy,
-    secondary = LightNavy,
+    primary = MutedTeal,
+    secondary = WarmSurface,
     tertiary = PositiveGreen,
-    background = Color.White,
-    surface = Color(0xFFF5F5F5),
+    background = WarmCream,
+    surface = WarmSurface,
     onPrimary = Color.White,
-    onSecondary = Color.White,
+    onSecondary = CharcoalText,
     onTertiary = Color.White,
-    onBackground = DarkNavy,
-    onSurface = DarkNavy,
+    onBackground = CharcoalText,
+    onSurface = CharcoalText,
     error = NegativeRed
 )
 

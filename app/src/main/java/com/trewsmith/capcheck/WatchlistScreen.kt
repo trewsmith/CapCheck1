@@ -1,5 +1,6 @@
 package com.trewsmith.capcheck
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -26,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import java.util.Locale
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyColumnState
 
@@ -37,9 +39,9 @@ fun WatchlistScreen(
     scope: CoroutineScope,
     onNavigateToDetail: (String) -> Unit
 ) {
-    val watchlist by watchlistViewModel.watchlist.collectAsState()
-    val isLoading by watchlistViewModel.isLoading.collectAsState()
-    val sortOrder by watchlistViewModel.sortOrder.collectAsState()
+    val watchlist by watchlistViewModel.watchlist.collectAsStateWithLifecycle()
+    val isLoading by watchlistViewModel.isLoading.collectAsStateWithLifecycle()
+    val sortOrder by watchlistViewModel.sortOrder.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
     
     var symbolToDelete by remember { mutableStateOf<String?>(null) }
@@ -97,6 +99,11 @@ fun WatchlistScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    FilterChip(
+                        selected = sortOrder == WatchlistSortOrder.CUSTOM,
+                        onClick = { watchlistViewModel.setSortOrder(WatchlistSortOrder.CUSTOM) },
+                        label = { Text("Custom") }
+                    )
                     FilterChip(
                         selected = sortOrder == WatchlistSortOrder.A_Z,
                         onClick = { watchlistViewModel.setSortOrder(WatchlistSortOrder.A_Z) },
@@ -206,11 +213,15 @@ fun WatchlistScreen(
                                                     val priceText = entry.currentPrice?.let {
                                                         FormatUtils.formatPrice(it)
                                                     } ?: "-"
-                                                    Text("Current Price: $priceText")
+                                                    val dailyChange = entry.dailyChangePercent?.let {
+                                                        val sign = if (it >= 0) "+" else ""
+                                                        "$sign${String.format(Locale.US, "%.2f", it)}%"
+                                                    } ?: "-"
+                                                    Text("Price: $priceText   Day: $dailyChange")
                                                 },
                                                 modifier = Modifier.weight(1f)
                                             )
-                                            if (!selectionMode) {
+                                            if (!selectionMode && sortOrder == WatchlistSortOrder.CUSTOM) {
                                                 IconButton(
                                                     modifier = Modifier.draggableHandle(),
                                                     onClick = {}

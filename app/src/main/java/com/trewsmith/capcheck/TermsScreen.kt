@@ -1,5 +1,6 @@
 package com.trewsmith.capcheck
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,7 +26,7 @@ fun TermsScreen(termsViewModel: TermsViewModel) {
     var showOnlyFavorites by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val favoritedTerms by termsViewModel.favoritedTerms.collectAsState()
+    val favoritedTerms by termsViewModel.favoritedTerms.collectAsStateWithLifecycle()
 
     val categories = listOf("Valuation", "Income Statement", "Balance Sheet", "Market Data")
     val termsByCat = FinancialTerms.terms.values.groupBy { it.category }

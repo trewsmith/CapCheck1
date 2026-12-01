@@ -1,15 +1,15 @@
 package com.trewsmith.capcheck
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Build
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
@@ -22,6 +22,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -29,10 +30,18 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
 import com.trewsmith.capcheck.ui.theme.CapCheckTheme
+import com.trewsmith.capcheck.work.PriceAlertWorker
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import java.util.concurrent.TimeUnit
 
 class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
@@ -42,12 +51,22 @@ class MainActivity : ComponentActivity() {
         setContent {
             val context = LocalContext.current
             val preferencesManager = remember { PreferencesManager(context) }
-            val isDarkMode by preferencesManager.isDarkModeFlow.collectAsState(initial = false)
+            val isDarkMode by preferencesManager.isDarkModeFlow.collectAsStateWithLifecycle(initialValue = false)
 
             CapCheckTheme(darkTheme = isDarkMode) {
                 var appReady by remember { mutableStateOf(false) }
                 val snackbarHostState = remember { SnackbarHostState() }
                 val scope = rememberCoroutineScope()
+
+                val notificationPermissionLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.RequestPermission()
+                ) { granted ->
+                    if (!granted) {
+                        scope.launch {
+                            snackbarHostState.showSnackbar("Notifications are off. You can enable them in Settings anytime.")
+                        }
+                    }
+                }
                 
                 LaunchedEffect(Unit) {
                     ErrorHandler.errors.collectLatest { message ->
@@ -70,24 +89,71 @@ class MainActivity : ComponentActivity() {
                     }
                 } else {
                     val authViewModel: AuthViewModel = viewModel()
-                    val user by authViewModel.user.collectAsState()
-                    var onboardingCompleted by remember { mutableStateOf(false) }
+                    val user by authViewModel.user.collectAsStateWithLifecycle()
+                    // Persisted in DataStore so onboarding survives rotation, process death and relaunch.
+                    // null = not loaded yet, so we don't flash onboarding at returning users.
+                    val onboardingDoneFlow = remember(preferencesManager) {
+                        preferencesManager.onboardingDoneFlow.map<Boolean, Boolean?> { it }
+                    }
+                    val onboardingDone by onboardingDoneFlow.collectAsStateWithLifecycle(initialValue = null)
+                    val onboardingCompleted = onboardingDone == true
 
                     if (user == null) {
                         AuthScreen(authViewModel = authViewModel)
+                    } else if (onboardingDone == null) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
                     } else if (!onboardingCompleted) {
-                        OnboardingScreen(onFinished = { onboardingCompleted = true })
+                        OnboardingScreen(onFinished = {
+                            scope.launch { preferencesManager.setOnboardingDone() }
+                        })
                     } else {
+                        LaunchedEffect(user?.uid, onboardingCompleted) {
+                            if (!onboardingCompleted) return@LaunchedEffect
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                val granted = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (!granted) {
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            }
+                        }
+
+                        LaunchedEffect(user?.uid) {
+                            val constraints = Constraints.Builder()
+                                .setRequiredNetworkType(NetworkType.CONNECTED)
+                                .build()
+                            val request = PeriodicWorkRequestBuilder<PriceAlertWorker>(15, TimeUnit.MINUTES)
+                                .setConstraints(constraints)
+                                .build()
+                            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                                "price-alerts",
+                                ExistingPeriodicWorkPolicy.UPDATE,
+                                request
+                            )
+                        }
+
                         val stockViewModel: StockViewModel = viewModel(factory = StockViewModelFactory(preferencesManager))
                         val portfolioViewModel: PortfolioViewModel = viewModel(factory = PortfolioViewModelFactory(preferencesManager))
                         val watchlistViewModel: WatchlistViewModel = viewModel()
+                        val aiViewModel: AiViewModel = viewModel()
                         val termsViewModel: TermsViewModel = viewModel()
                         
-                        val holdings by portfolioViewModel.holdings.collectAsState()
-                        val watchlist by watchlistViewModel.watchlist.collectAsState()
-                        val favoritedTerms by termsViewModel.favoritedTerms.collectAsState()
+                        val holdings by portfolioViewModel.holdings.collectAsStateWithLifecycle()
+                        val watchlist by watchlistViewModel.watchlist.collectAsStateWithLifecycle()
+                        val favoritedTerms by termsViewModel.favoritedTerms.collectAsStateWithLifecycle()
                         
                         var selectedTab by remember { mutableIntStateOf(0) }
+
+                        LaunchedEffect(selectedTab) {
+                            if (selectedTab == 1) {
+                                // Refresh cached previous-close prices whenever user returns to Portfolio.
+                                portfolioViewModel.loadHoldings(showLoading = false)
+                            }
+                        }
                         
                         val screenTitle = when(selectedTab) {
                             0 -> "Search"
@@ -109,7 +175,7 @@ class MainActivity : ComponentActivity() {
                                 )
                             },
                             bottomBar = {
-                                NavigationBar(modifier = Modifier.animateContentSize()) {
+                                NavigationBar {
                                     NavigationBarItem(
                                         selected = selectedTab == 0,
                                         onClick = { selectedTab = 0 },
@@ -199,14 +265,7 @@ class MainActivity : ComponentActivity() {
                             }
                         ) { padding ->
                             Box(modifier = Modifier.padding(padding)) {
-                                AnimatedContent(
-                                    targetState = selectedTab,
-                                    transitionSpec = {
-                                        fadeIn(animationSpec = tween(200)) togetherWith fadeOut(animationSpec = tween(200))
-                                    },
-                                    label = "TabTransition"
-                                ) { targetTab ->
-                                    when (targetTab) {
+                                when (selectedTab) {
                                         0 -> SearchNavigation(
                                             stockViewModel = stockViewModel,
                                             watchlistViewModel = watchlistViewModel,
@@ -220,6 +279,8 @@ class MainActivity : ComponentActivity() {
                                                 composable("list") {
                                                     PortfolioScreen(
                                                         portfolioViewModel = portfolioViewModel,
+                                                        aiViewModel = aiViewModel,
+                                                        watchlist = watchlist,
                                                         onHoldingClick = { holding ->
                                                             portfolioNavController.navigate("detail/${holding.symbol}")
                                                         },
@@ -257,7 +318,6 @@ class MainActivity : ComponentActivity() {
                                             onSignOut = { authViewModel.signOut() }
                                         )
                                     }
-                                }
                             }
                         }
                     }

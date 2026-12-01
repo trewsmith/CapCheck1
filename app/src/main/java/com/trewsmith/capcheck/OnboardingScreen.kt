@@ -23,18 +23,18 @@ fun OnboardingScreen(onFinished: () -> Unit) {
     val pages = listOf(
         OnboardingPageData(
             "CapCheck",
-            "Learn and Track",
-            "Your all-in-one companion for tracking stocks and learning financial markets in plain English."
+            "Calm clarity for market data",
+            "Financial data is everywhere. Understanding it is not. CapCheck turns complex numbers into plain-language context."
         ),
         OnboardingPageData(
-            "Smart Search",
-            "Insights at your fingertips",
-            "Search for any ticker. Tap on terms you don't understand to see instant definitions from our financial dictionary."
+            "Search any ticker",
+            "See what matters, not noise",
+            "Type a symbol, get price action, fundamentals, and contextual explanations without trading hype or jargon."
         ),
         OnboardingPageData(
-            "Track Your Wealth",
-            "Portfolio & Watchlist",
-            "Manage your portfolio and watchlist with ease. See real-time performance and asset distribution at a glance."
+            "Build confidence",
+            "Understand before you act",
+            "Track your portfolio and watchlist, then ask AI to interpret concentration risk, sector exposure, and what to watch next."
         )
     )
     val pagerState = rememberPagerState(pageCount = { pages.size })
@@ -82,12 +82,8 @@ fun OnboardingScreen(onFinished: () -> Unit) {
             Button(
                 onClick = {
                     if (pagerState.currentPage < pages.size - 1) {
-                        scope.launch {
-                            pagerState.animateScrollToPage(pagerState.currentPage + 1)
-                        }
-                    } else {
-                        onFinished()
-                    }
+                        scope.launch { pagerState.scrollToPage(pagerState.currentPage + 1) }
+                    } else onFinished()
                 }
             ) {
                 Text(if (pagerState.currentPage == pages.size - 1) "Get Started" else "Next")

@@ -1,5 +1,6 @@
 package com.trewsmith.capcheck
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -10,8 +11,8 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun AuthScreen(authViewModel: AuthViewModel) {
-    val user by authViewModel.user.collectAsState()
-    val error by authViewModel.error.collectAsState()
+    val user by authViewModel.user.collectAsStateWithLifecycle()
+    val error by authViewModel.error.collectAsStateWithLifecycle()
 
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }

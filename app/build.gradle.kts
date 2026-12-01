@@ -1,7 +1,36 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     id("com.google.gms.google-services")
+}
+
+val localProperties = Properties().apply {
+    val localPropsFile = rootProject.file("local.properties")
+    if (localPropsFile.exists()) {
+        localPropsFile.inputStream().use { load(it) }
+    }
+}
+
+fun localOrProjectProperty(name: String): String {
+    return (project.findProperty(name) as String?)
+        ?: localProperties.getProperty(name)
+        ?: ""
+}
+
+fun sanitizeApiKey(raw: String): String =
+    raw.trim().removeSurrounding("\"").removeSurrounding("'").trim()
+
+/** Escape for embedding inside a Java string literal in BuildConfig.java. */
+fun escapeForBuildConfigValue(value: String): String =
+    value.replace("\\", "\\\\").replace("\"", "\\\"")
+
+/** Massive hosts the former Polygon stock API; accept either key name from local.properties. */
+fun massiveOrPolygonApiKey(): String {
+    val massive = sanitizeApiKey(localOrProjectProperty("MASSIVE_API_KEY"))
+    if (massive.isNotBlank()) return massive
+    return sanitizeApiKey(localOrProjectProperty("POLYGON_API_KEY"))
 }
 
 android {
@@ -19,7 +48,16 @@ android {
 
     buildTypes {
         debug {
-            buildConfigField("String", "MASSIVE_API_KEY", "\"${project.findProperty("MASSIVE_API_KEY") ?: ""}\"")
+            buildConfigField(
+                "String",
+                "MASSIVE_API_KEY",
+                "\"${escapeForBuildConfigValue(massiveOrPolygonApiKey())}\""
+            )
+            buildConfigField(
+                "String",
+                "GROQ_API_KEY",
+                "\"${escapeForBuildConfigValue(localOrProjectProperty("GROQ_API_KEY"))}\""
+            )
         }
         release {
             isMinifyEnabled = false
@@ -27,7 +65,16 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            buildConfigField("String", "MASSIVE_API_KEY", "\"${project.findProperty("MASSIVE_API_KEY") ?: ""}\"")
+            buildConfigField(
+                "String",
+                "MASSIVE_API_KEY",
+                "\"${escapeForBuildConfigValue(massiveOrPolygonApiKey())}\""
+            )
+            buildConfigField(
+                "String",
+                "GROQ_API_KEY",
+                "\"${escapeForBuildConfigValue(localOrProjectProperty("GROQ_API_KEY"))}\""
+            )
         }
     }
 
@@ -65,6 +112,7 @@ dependencies {
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-firestore")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.0")
     implementation("androidx.navigation:navigation-compose:2.8.0")
     implementation("androidx.compose.material:material:1.6.0")
     
@@ -79,4 +127,7 @@ dependencies {
 
     // DataStore
     implementation("androidx.datastore:datastore-preferences:1.0.0")
+
+    // WorkManager (background price alerts)
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
 }
